@@ -2,7 +2,7 @@ import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
 
 const authService = import.meta.env.VITE_AUTH_SERVICE;
 const restaurantService = import.meta.env.VITE_RESTAURANT_SERVICE;
-
+const utilsService = import.meta.env.VITE_UTILS_SERVICE
 // Refresh hamesha auth service se hota hai (chahe request kisi bhi service ko gayi ho).
 // Ek time pe sirf ek refresh chalega, baaki requests usi ka wait karengi.
 let refreshPromise: Promise<unknown> | null = null;
@@ -58,4 +58,4 @@ const createApi = (baseURL: string) => {
 
 export const authApi = createApi(authService);
 export const restaurantApi = createApi(restaurantService);
-
+export const utilsApi = createApi(utilsService);

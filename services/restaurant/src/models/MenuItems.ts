@@ -1,5 +1,5 @@
 import mongoose, {Schema,Document} from "mongoose"
-interface IMenuItem extends Document{
+export interface IMenuItem extends Document{
     restaurantId:mongoose.Types.ObjectId;
     name:string;
     description ?: string;

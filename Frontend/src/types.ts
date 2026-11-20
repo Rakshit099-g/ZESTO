@@ -62,11 +62,16 @@ export interface IMenuItems {
     updatedAt: Date;
 }
 
-export interface ICart extends Document {
+export interface ICart {
     userId: string;
     restaurantId: string | IRestaurant;
     itemId: string | IMenuItems;
     quantity: number;
     createdAt: Date;
     updatedAt: Date;
+}
+export interface IAddress{
+    _id:string;
+    formattedAddress : string;
+    mobile:number;
 }
