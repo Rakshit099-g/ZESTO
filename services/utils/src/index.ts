@@ -7,7 +7,7 @@ import { connectRabbitMQ } from './config/rabbitmq.js'
 import paymentRoutes from './routes/payment.js'
 dotenv.config()
 
-connectRabbitMQ()
+await connectRabbitMQ()
 
 const app = express()
 

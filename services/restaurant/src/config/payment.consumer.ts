@@ -1,7 +1,7 @@
 import Cart from "../models/Cart.js";
 import Order from "../models/Order.js";
 import { getChannel } from "./rabbitmq.js";
-
+import mongoose from "mongoose"
 export const startPaymentConsumer = async () => {
   const channel = getChannel();
 
@@ -39,11 +39,14 @@ export const startPaymentConsumer = async () => {
         channel.ack(msg);
         return;
       }
+      //converting string ID to monog db objectId
+      const userObjectId = new mongoose.Types.ObjectId(order.userId)
 
       if(order){
+        
         await Cart.deleteMany({
-          userId:order.userId,
-          itemId: { $in: order.items.map((item) => item.itemId) },
+          userId:userObjectId,
+          itemId: { $in: order.items.map((item) => new mongoose.Types.ObjectId(item.itemId)) },
         })
       }
 
