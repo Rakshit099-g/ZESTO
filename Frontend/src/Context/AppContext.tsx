@@ -129,7 +129,6 @@ return (
   <AppContext.Provider
     value={{ isAuth, setLoading, setUser, user, loading, LoadingLocation, location, setIsAuth, city,cart,fetchCart,quantity,subTotal }}
   >
-
     {children}
     <Toaster />
   </AppContext.Provider>

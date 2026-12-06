@@ -75,3 +75,52 @@ export interface IAddress{
     formattedAddress : string;
     mobile:number;
 }
+
+export interface IOrder {
+    _id:string,
+    userId: string,
+    restaurantId: string,
+    restaurantName: string,
+    riderId?: string | null,
+    riderName: string | null,
+    riderPhone: number | null,
+    distance: number,
+    riderAmount: number,
+
+    items: {
+        itemId: string,
+        name: string,
+        price: number,
+        quantity: number,
+    }[],
+
+    subTotal: number,
+    deliveryFee: number,
+    platformFee: number,
+    totalAmount: number,
+
+    addressId: string,
+    deliveryAddress: {
+        formattedAddress: string,
+        mobile: number,
+        latitude: number,
+        longitude: number
+    },
+
+    status:
+    "placed" |
+    "accepted" |
+    "cancelled" |
+    "preparing" |
+    "ready_for_rider" |
+    "rider_assigned" |
+    "picked_up" |
+    "delivered",
+
+    paymentMethod: "razorpay" | "stripe",
+    paymentStatus: "failed" | "paid" | "pending",
+
+    expiresAt: Date,
+    createdAt: Date,
+    updatedAt: Date,
+}

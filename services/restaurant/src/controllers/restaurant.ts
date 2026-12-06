@@ -78,95 +78,110 @@ export const fetchMyRestaurant = TryCatch(async (req: AuthenticatedRequest, res)
     return res.json({ restaurant });
 
 })
- 
-export const updateStatusRestaurant = TryCatch(async(req:AuthenticatedRequest,res)=>{
-    if(!req.user){
+
+export const updateStatusRestaurant = TryCatch(async (req: AuthenticatedRequest, res) => {
+    if (!req.user) {
         return res.status(403).json({
-            message:"Please Login"
+            message: "Please Login"
         })
     }
-    const {status} = req.body
-    const restaurant = await Restaurant.findOneAndUpdate({ownerId:req.user._id,},{isOpen:status},{new:true})
-    if(!restaurant){
+    const { status } = req.body
+    const restaurant = await Restaurant.findOneAndUpdate({ ownerId: req.user._id, }, { isOpen: status }, { new: true })
+    if (!restaurant) {
         return res.status(400).json({
-            message:"Restaurant not found"
+            message: "Restaurant not found"
         })
     }
 
     return res.status(200).json({
-        message:"Restaurant status updated",
+        message: "Restaurant status updated",
         restaurant,
     })
 
 })
 
-export const saveChanges = TryCatch(async(req:AuthenticatedRequest,res)=>{
-    if(!req.user){
+export const saveChanges = TryCatch(async (req: AuthenticatedRequest, res) => {
+    if (!req.user) {
         return res.status(403).json({
-            message:"Please Login"
+            message: "Please Login"
         })
     }
-    const {name,description} = req.body
-    const restaurant = await Restaurant.findOneAndUpdate({ownerId:req.user._id},{name:name,description:description},{new:true})
+    const { name, description } = req.body
+    const restaurant = await Restaurant.findOneAndUpdate({ ownerId: req.user._id }, { name: name, description: description }, { new: true })
     return res.status(200).json({
-        message:"Restaurant status updated",
+        message: "Restaurant status updated",
         restaurant,
     })
 })
 
-export const getNearbyRestaurant = TryCatch(async(req:AuthenticatedRequest,res)=>{
-    const {latitude,longitude,radius=5000,search=""}=req.query
-    
-    
-    if(!latitude || !longitude){
+export const getNearbyRestaurant = TryCatch(async (req: AuthenticatedRequest, res) => {
+    const { latitude, longitude, radius = 5000, search = "" } = req.query
+
+
+    if (!latitude || !longitude) {
         return res.status(400).json({
-            message:"Latitude and Longitude is required"
+            message: "Latitude and Longitude is required"
         })
     }
-    const query:any = {
-        isVerified:true
+    const query: any = {
+        isVerified: true
     }
 
-    if(search && typeof search==="string"){
-        query.name = {$regex:search,$options:"i"}
+    if (search && typeof search === "string") {
+        query.name = { $regex: search, $options: "i" }
     }
-    
-    const restaurants= await Restaurant.aggregate([
+
+    const restaurants = await Restaurant.aggregate([
         {
-            $geoNear:{
-                near:{
-                    type:"Point",
-                    coordinates:[Number(longitude),Number(latitude)],
+            $geoNear: {
+                near: {
+                    type: "Point",
+                    coordinates: [Number(longitude), Number(latitude)],
                 },
 
-                distanceField:"distance",
-                maxDistance:Number(radius),
-                spherical:true,
-                query:query
+                distanceField: "distance",
+                maxDistance: Number(radius),
+                spherical: true,
+                query: query
             }
         },
         {
-            $sort:{
-                isOpen:-1,
-                distance:1,
+            $sort: {
+                isOpen: -1,
+                distance: 1,
 
             }
         },
         {
-            $addFields:{
-                distanceKm:{
-                    $round:[{$divide:["$distance",1000]},2],
+            $addFields: {
+                distanceKm: {
+                    $round: [{ $divide: ["$distance", 1000] }, 2],
                 }
             }
         }
     ])
     res.json({
-        success:true,
-        count:restaurants.length,
+        success: true,
+        count: restaurants.length,
         restaurants
     })
 })
-export const fetchSingleRestaurant = TryCatch(async (req:AuthenticatedRequest,res)=>{
+export const fetchSingleRestaurant = TryCatch(async (req: AuthenticatedRequest, res) => {
     const restaurant = await Restaurant.findById(req.params.id)
     res.json(restaurant)
+})
+
+
+export const fetchRestaurantIdByOwner = TryCatch(async (req, res) => {
+    if (req.headers["x-internal-key"] !== process.env.INTERNAL_SERVICE_KEY) {
+        return res.status(403).json({
+            message: "Forbidden"
+        })
+    }
+
+    const restaurant = await Restaurant.findOne({ ownerId: req.params.ownerId })
+    if (!restaurant) return res.status(404).json({ message: "No restaurant found" })
+    res.json({
+        restaurantId: restaurant._id
+    })
 })

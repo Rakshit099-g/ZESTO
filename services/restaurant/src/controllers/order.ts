@@ -1,3 +1,4 @@
+import axios from "axios";
 import { AuthenticatedRequest } from "../middleware/isAuth.js";
 import TryCatch from "../middleware/trycatch.js";
 import Address from "../models/Address.js";
@@ -217,3 +218,127 @@ export const fetchOrderforPayment = TryCatch(async (req, res) => {
     });
 });
 
+export const fetchRestaurantOrder = TryCatch(async (req: AuthenticatedRequest, res) => {
+    const user = req.user
+    if (!user) {
+        return res.status(401).json({
+            message: "Unauthorised"
+        })
+    }
+    const { restaurantId } = req.params
+    if (!restaurantId) {
+        return res.status(400).json({
+            message: "RestaurantId is required"
+        })
+    }
+    const limit = req.query.limit ? Number(req.query.limit) : 0
+
+    const orders = await Order.find({ restaurantId, paymentStatus: "paid" }).sort({ createdAt: -1 }).limit(limit)
+
+    res.json({
+        success: true,
+        count: orders.length,
+        orders
+    })
+})
+
+export const updateOrderStatus = TryCatch(async (req: AuthenticatedRequest, res) => {
+    const user = req.user
+    const { orderId } = req.params
+    const { status } = req.body
+    const ALLOWED_STATUS = ["accepted", "preparing", "ready_for_rider"]
+    if (!user) {
+        return res.status(401).json({
+            message: "Unauthorised"
+        })
+    }
+    if (!ALLOWED_STATUS.includes(status)) {
+        return res.status(400).json({
+            message: "Invalid status"
+        })
+    }
+
+    const order = await Order.findById(orderId)
+    if (!order) {
+        return res.status(404).json({
+            message: "Order not found"
+        })
+    }
+    if (order.paymentStatus !== "paid") {
+        return res.status(404).json({
+            message: "order is not completed(Pay the amount)"
+        })
+    }
+
+    const restaurantId = order.restaurantId
+    const restaurant = await Restaurant.findById(restaurantId)
+    if (!restaurant) {
+        return res.status(404).json({
+            message: "Restaurant not found"
+        })
+    }
+    const isOwner = restaurant.ownerId.toString() === user._id.toString()
+    if (!isOwner) {
+        return res.status(403).json({
+            message: "You are not authorised to perform this action"
+        })
+    }
+    order.status = status
+    await order.save()
+    await axios.post(`${process.env.REALTIME_SERVICE}/api/v1/internal/emit`, {
+        event: "order:update",
+        room: `user:${order.userId}`,
+        payload: {
+            orderId: order._id,
+            status: order.status
+        }
+    }, {
+        headers: {
+            "x-internal-key": process.env.INTERNAL_SERVICE_KEY
+        }
+    })
+
+    //rider notification can be added here in future
+    return res.json({
+        success: true,
+        message: "Order status updated successfully"
+    })
+}
+)
+
+export const getMyOrders = TryCatch(async (req: AuthenticatedRequest, res) => {
+    const user = req.user
+    if (!user) {
+        return res.status(401).json({
+            message: "Unauthorised"
+        })
+    }
+    const orders = await Order.find({ userId: user._id,paymentStatus: "paid" }).sort({ createdAt: -1 })
+    res.json({
+        orders
+    })
+})
+
+export const fetchSingleOrder = TryCatch(async (req: AuthenticatedRequest, res) => {
+    const user = req.user
+    if (!user) {
+        return res.status(401).json({
+            message: "Unauthorised"
+        })
+    }
+    const order = await Order.findById(req.params.orderId)
+    if (!order) {
+        return res.status(404).json({
+            message: "Order not found"
+        })
+    }
+    if(order.userId.toString() !== user._id.toString()){
+        return res.status(403).json({
+            message: "You are not authorised to view this order"
+        })
+    }
+    return res.json({
+        success: true,
+        order
+    })
+})

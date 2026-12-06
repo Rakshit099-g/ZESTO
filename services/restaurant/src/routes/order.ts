@@ -1,8 +1,15 @@
 import express from "express"
-import { createOrder, fetchOrderforPayment } from "../controllers/order.js"
-import { isAuth } from "../middleware/isAuth.js"
+import { createOrder, fetchOrderforPayment, fetchRestaurantOrder, fetchSingleOrder, getMyOrders, updateOrderStatus } from "../controllers/order.js"
+import { isAuth, isSeller } from "../middleware/isAuth.js"
 const router = express.Router()
 
 router.post("/new",isAuth,createOrder)
 router.get("/payment/:id",fetchOrderforPayment)
+
+router.get("/:restaurantId",isAuth,isSeller,fetchRestaurantOrder)
+router.put("/:orderId",isAuth,isSeller,updateOrderStatus)
+router.get("/my",isAuth,getMyOrders)
+router.get("/:orderId",isAuth,fetchSingleOrder)
+
+
 export default router

@@ -86,6 +86,7 @@ const RestaurantPage = () => {
           isSeller={false}
         />
 
+        
         <div className="rounded-xl bg-white shadow-sm p-4">
           <MenuItems items={menuItems} onItemDelete={() => {}} isSeller={false}  onAvailabilityChange={()=>{}} />
         </div>

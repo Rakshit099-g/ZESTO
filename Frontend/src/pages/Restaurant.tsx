@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import RestaurantProfile from "../components/RestaurantProfile";
 import AddMenuItems from "../components/AddMenuItems";
 import MenuItems from "../components/MenuItems";
+import RestaurantOrder from "../components/RestaurantOrder";
 const Restaurant = () => {
   const [restaurant, setRestaurant] = useState<IRestaurant | null>(null)
   const [loading, setLoading] = useState(true)
@@ -71,6 +72,10 @@ const Restaurant = () => {
           onUpdate={setRestaurant}
           isSeller={true}
         />
+
+        <RestaurantOrder restaurantId={restaurant?._id} />
+
+        
 
         <div className="overflow-hidden rounded-xl bg-white shadow-sm">
           <div className="flex border-gray-100">
