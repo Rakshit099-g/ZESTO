@@ -68,7 +68,7 @@ const Account = () => {
             <div className="divide-y divide-gray-100">
               <div
                 className="group flex cursor-pointer items-center justify-between p-4 hover:bg-gray-50 transition-colors"
-                onClick={() => navigate("/orders")}
+                onClick={() => navigate("/order")}
               >
                 <div className="flex items-center gap-3">
                   <div className="flex h-9 w-9 items-center justify-center rounded-md bg-gray-100 text-gray-600 group-hover:bg-[#e23744]/10 group-hover:text-[#e23744] transition-colors">

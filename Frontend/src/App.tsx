@@ -13,6 +13,9 @@ import RestaurantPage from "./pages/RestaurantPage"
 import Cart from "./pages/Cart"
 import AddressPage from "./pages/AddressPage"
 import Checkout from "./pages/Checkout"
+import Order from "./pages/order"
+import OrderSuccess from "./pages/OrderSuccess"
+import OrderPage from "./pages/OrderPage"
 
 function App() {
     const {user} = useAppData()
@@ -27,6 +30,9 @@ function App() {
                 </Route>
                 <Route element={<ProtectedRoute />}>
                     <Route path="/" element={<Home />} />
+                    <Route path="/ordersuccess" element={<OrderSuccess />} />
+                    <Route path="/order" element={<Order />} />
+                    <Route path="/order/:id" element={<OrderPage />} />
                     <Route path="/address" element={<AddressPage/>} />
                     <Route path="/checkout" element={<Checkout/>} />
                     <Route path="/restaurant/:id" element={<RestaurantPage />} />

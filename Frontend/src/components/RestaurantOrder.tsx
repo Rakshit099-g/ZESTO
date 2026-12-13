@@ -45,7 +45,7 @@ const RestaurantOrder = ({ restaurantId }: { restaurantId: string }) => {
     }
     const fetchOrders = async () => {
         try {
-            const { data } = await restaurantApi.get(`/api/order/${restaurantId}`);
+            const { data } = await restaurantApi.get(`/api/order/restaurant/${restaurantId}`);
             setOrders(data?.orders || []);
         } catch (err) {
             console.log("Data not found:", err);

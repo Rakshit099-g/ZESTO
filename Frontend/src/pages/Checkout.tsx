@@ -134,7 +134,7 @@ const Checkout = () => {
 
             toast.success("Payment successful 🎉");
             fetchCart()
-            navigate("/paymentsuccess/" + response.razorpay_payment_id);
+            navigate("/ordersuccess");
           } catch (error: any) {
             console.log(error);
             toast.error("Failed to verify payment");
