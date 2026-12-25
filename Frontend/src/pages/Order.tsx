@@ -13,9 +13,9 @@ const Order = () => {
     const navigate = useNavigate()
     const fetchOrders = async () => {
         try {
-            setLoading(true)
-                const { data } = await restaurantApi.get("/api/order/my")
-                setOrder(data.orders || [])
+          setLoading(true)
+          const { data } = await restaurantApi.get("/api/order/my")
+          setOrder(data.orders || [])
         } catch (error) {
             console.error("Error fetching orders:", error)
         } finally {
@@ -33,9 +33,11 @@ const Order = () => {
             fetchOrders()
         }
         socket.on("order:update", onOrderUpdate)
+        socket.on("order:rider_assigned",onOrderUpdate)
 
         return ()=>{
             socket.off("order:update", onOrderUpdate)
+            socket.off("order:rider_assigned",onOrderUpdate)
         }
     },[socket])
 

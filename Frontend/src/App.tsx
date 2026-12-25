@@ -3,7 +3,6 @@ import Home from "./pages/Home"
 import Login from "./pages/Login"
 import PublicRoute from "./components/PublicRoutes"
 import ProtectedRoute from "./components/ProtectedRoute"
-import { Toaster } from "react-hot-toast"
 import SelectRole from "./pages/SelectRole"
 import Navbar from "./components/Navbar"
 import Account from "./pages/Account"
@@ -13,13 +12,15 @@ import RestaurantPage from "./pages/RestaurantPage"
 import Cart from "./pages/Cart"
 import AddressPage from "./pages/AddressPage"
 import Checkout from "./pages/Checkout"
-import Order from "./pages/order"
+import Order from "./pages/Order"
 import OrderSuccess from "./pages/OrderSuccess"
 import OrderPage from "./pages/OrderPage"
+import RiderDashboard from "./pages/RiderDashboard"
 
 function App() {
     const {user} = useAppData()
     if(user && user.role==="seller") return <Restaurant/>
+    if(user && user.role==="rider") return <RiderDashboard/>
     return (
 
         <BrowserRouter>

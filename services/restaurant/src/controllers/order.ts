@@ -6,6 +6,7 @@ import Cart from "../models/Cart.js";
 import { IMenuItem } from "../models/MenuItems.js";
 import Order from "../models/Order.js";
 import Restaurant, { IRestaurant } from "../models/Restaurant.js";
+import { publishEvent } from "../config/order.publisher.js";
 
 export const createOrder = TryCatch(async (req: AuthenticatedRequest, res) => {
     //stage 0:validate user
@@ -299,6 +300,16 @@ export const updateOrderStatus = TryCatch(async (req: AuthenticatedRequest, res)
     })
 
     //rider notification can be added here in future
+    if(status === "ready_for_rider"){
+        console.log("Publishing event order ready for rider")
+
+        await publishEvent("ORDER_READY_FOR_RIDER",{
+            orderId:order._id.toString(),
+            restaurantId:restaurant._id.toString(),
+            location:restaurant.autoLocation
+        })
+        console.log("Event published successfully")
+    }
     return res.json({
         success: true,
         message: "Order status updated successfully"
@@ -340,5 +351,161 @@ export const fetchSingleOrder = TryCatch(async (req: AuthenticatedRequest, res) 
     return res.json({
         success: true,
         order
+    })
+})
+
+export const assignRiderToOrder = TryCatch(async (req: AuthenticatedRequest, res) => {
+    if(req.headers["x-internal-key"] !== process.env.INTERNAL_SERVICE_KEY){
+        return res.status(403).json({
+            message: "Forbidden"
+        })
+    }
+
+    const {orderId,riderId,riderName,riderPhone} = req.body
+
+    const order = await Order.findById(orderId)
+    if(order?.riderId != null){
+        return res.status(400).json({
+            message: "Rider already assigned to this order"
+        })
+    }
+    const orderUpdated = await Order.findOneAndUpdate({ _id: orderId,riderId:null }, {
+        riderId,
+        riderName,
+        riderPhone
+    }, { new: true })
+
+    //for rider
+    await axios.post(`${process.env.REALTIME_SERVICE}/api/v1/internal/emit`, {
+        event: "order:rider_assigned",
+        room: `user:${order?.userId}`,
+        payload: {
+            order
+        }
+    }, {
+        headers: {
+            "x-internal-key": process.env.INTERNAL_SERVICE_KEY
+        }
+    })
+    //for restaurant realtime update
+    await axios.post(`${process.env.REALTIME_SERVICE}/api/v1/internal/emit`, {
+        event: "order:rider_assigned",
+        room: `restaurant:${order?.restaurantId}`,
+        payload: {
+            order
+        }
+    }, {
+        headers: {
+            "x-internal-key": process.env.INTERNAL_SERVICE_KEY
+        }
+    })
+
+    res.json({
+        success: true,
+        message: "Rider assigned to order successfully",
+        order:orderUpdated
+    })
+
+})
+
+export const getCurrentOrderForRder = TryCatch(async (req: AuthenticatedRequest, res) => {   
+    if(req.headers["x-internal-key"] !== process.env.INTERNAL_SERVICE_KEY) {
+        return res.status(403).json({
+            message: "Forbidden"
+        })
+    }
+
+    const {riderId} = req.query
+
+    if(!riderId) {
+        return res.status(400).json({
+            message: "RiderId is required"
+        })
+    }
+
+    const order = await Order.findOne({
+        riderId,
+        status: { $in: "delivered" },
+        paymentStatus: "paid"
+    }).populate<{ restaurantId: IRestaurant }>("restaurantId")
+
+    if(!order) {
+        return res.status(404).json({
+            message: "No current order found for this rider"
+        })
+    }
+
+    res.json(order)
+})
+
+export const updateOrderStatusRider = TryCatch(async (req: AuthenticatedRequest, res) => {
+    if(req.headers["x-internal-key"] !== process.env.INTERNAL_SERVICE_KEY) {
+        return res.status(403).json({
+            message: "Forbidden"
+        })
+    }
+    const orderId = req.body
+    const order = await Order.findById(orderId)
+    if(!order) {
+        return res.status(404).json({
+            message: "Order not found"
+        })
+    }
+    if(order.status==="rider_assigned"){
+        order.status = "picked_up"
+    }
+    await order.save()
+    //for realtime update to restaurant
+    await axios.post(`${process.env.REALTIME_SERVICE}/api/v1/internal/emit`, {
+        event: "order:rider_assigned",
+        room: `restaurant:${order.restaurantId}`,
+    }, {
+        headers: {
+            "x-internal-key": process.env.INTERNAL_SERVICE_KEY
+        }
+    })
+    //for realtime update to user/customer
+    await axios.post(`${process.env.REALTIME_SERVICE}/api/v1/internal/emit`, {
+        event: "order:rider_assigned",
+        room: `user:${order?.userId}`,
+        payload: {
+            order
+        }
+    }, {
+        headers: {
+            "x-internal-key": process.env.INTERNAL_SERVICE_KEY
+        }
+    })
+    res.json({
+        message: "Order status updated successfully",
+    })
+
+    if(order.status==="picked_up"){
+        order.status = "delivered"
+    }
+    await order.save()
+    //for realtime update to restaurant
+    await axios.post(`${process.env.REALTIME_SERVICE}/api/v1/internal/emit`, {
+        event: "order:rider_assigned",
+        room: `restaurant:${order.restaurantId}`,
+    }, {
+        headers: {
+            "x-internal-key": process.env.INTERNAL_SERVICE_KEY
+        }
+    })
+    //for realtime update to user/customer
+    await axios.post(`${process.env.REALTIME_SERVICE}/api/v1/internal/emit`, {
+        event: "order:rider_assigned",
+        room: `user:${order?.userId}`,
+        payload: {
+            order
+        }
+    }, {
+        headers: {
+            "x-internal-key": process.env.INTERNAL_SERVICE_KEY
+        }
+    })
+    res.json({
+        message: "Order status updated successfully",
     })
 })
