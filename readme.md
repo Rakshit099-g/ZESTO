@@ -62,55 +62,94 @@ page](docs/screenshots/01-restaurant-discovery.png)
 
 ### Implemented
 
-**Authentication and authorization** - Google OAuth 2.0 using the
-authorization-code flow. - JWT access and refresh tokens. - HTTP-only
-cookies for token delivery. - Refresh-token rotation, with refresh-token
-hashes stored in the Auth database. - Customer, seller, and rider
-roles. - Protected routes using JWT verification and role/ownership
-middleware. - Axios-based refresh handling on the frontend.
+**Authentication and authorization**
+- Google OAuth 2.0 using the authorization-code flow.
+- JWT access and refresh tokens.
+- HTTP-only cookies for secure token delivery.
+- Refresh-token rotation, with hashed refresh tokens stored in the Auth database.
+- Customer, seller, and rider roles.
+- Protected routes using JWT verification and role/ownership middleware.
+- Axios-based automatic token refresh handling on the frontend.
 
-**Restaurant and menu management** - Create, edit, and retrieve
-restaurant information. - Update restaurant open/closed status. -
-Discover nearby restaurants using MongoDB geospatial queries. - Add menu
-items with image upload. - Delete menu items and toggle item
-availability. - Seller ownership checks for protected restaurant and
-menu operations.
+**Restaurant and menu management**
+- Create, edit, and retrieve restaurant information.
+- Update restaurant open/closed status.
+- Discover nearby restaurants using MongoDB geospatial queries.
+- Add menu items with image upload.
+- Delete menu items and toggle item availability.
+- Seller ownership checks for protected restaurant and menu operations.
 
-**Cart** - Add items, increment/decrement quantities, fetch cart
-contents, and clear the cart. - One-restaurant-per-cart rule. - Cart
-data references menu items and restaurants.
+**Cart management**
+- Add items, increment/decrement quantities, fetch cart contents, and clear the cart.
+- One-restaurant-per-cart restriction.
+- Cart data references menu items and restaurants.
 
-**Address and geospatial support** - Add, list, and delete customer
-addresses. - Store locations as GeoJSON `Point` values. - MongoDB
-`2dsphere` indexes for geospatial queries. - `$geoNear` for nearby
-restaurant discovery and distance calculation. - GeoJSON coordinate
-order: **\[longitude, latitude\]**.
+**Address and geospatial support**
+- Add, list, and delete customer addresses.
+- Store locations as GeoJSON `Point` values.
+- MongoDB `2dsphere` indexes for geospatial queries.
+- `$geoNear` for nearby restaurant discovery and delivery-distance calculation.
+- GeoJSON coordinate order: **[longitude, latitude]**.
 
-**Shared utilities** - Cloudinary image-upload utility. - Restaurant
-Service calls the Utils Service over HTTP for uploads.
+**Order management and checkout**
+- Create orders after validating the delivery address, cart, and restaurant.
+- Calculate delivery distance using MongoDB geospatial queries.
+- Server-side calculation of subtotal, delivery fee, platform fee, and total amount.
+- Store order items and delivery-address snapshots.
+- Maintain order payment status and order expiry timestamps.
+- Customer order history and individual order details.
+- Seller order dashboard to view and manage incoming orders.
+- Update order status through `accepted`, `preparing`, and `ready_for_rider`.
+- Clear purchased cart items after successful payment.
+
+**Payment integration**
+- Razorpay test-mode integration.
+- Create Razorpay gateway orders through the Utils Service.
+- Internal order lookup endpoint with service-key authentication and pending-payment validation.
+- Server-side Razorpay payment signature verification.
+- Verify Razorpay receipt against the internal ZESTO order ID.
+- Update order payment status only after successful verification.
+- Payment-success events published through RabbitMQ.
+- Restaurant Service consumes payment events and updates the corresponding order.
+
+**Rider management**
+- Create rider profiles with image upload.
+- Retrieve rider profile information.
+- Toggle rider availability.
+- Store rider location using GeoJSON.
+- Verify rider status before allowing online availability.
+- Rider order-related APIs for accepting orders, retrieving current orders, and updating order status.
+
+**Real-time communication**
+- Dedicated Socket.IO Realtime Service.
+- Socket authentication using JWT access-token cookies.
+- Personal user rooms and restaurant-specific rooms.
+- Internal service-to-service event emission with service-key authentication.
+- Real-time new-order and order-update notifications.
+- Rider-assignment notification event support.
+
+**Shared utilities and messaging**
+- Cloudinary image-upload utility.
+- Restaurant Service communicates with Utils Service for image uploads.
+- RabbitMQ integration for asynchronous payment-success events.
+- Order-ready event publisher for notifying the rider workflow.
+- RabbitMQ consumer implementation for processing order-ready events.
 
 ### In Progress
 
--   **Order workflow:** Order creation and checkout logic, including
-    address validation, cart retrieval, distance calculation with
-    `$geoNear`, fee calculation, and order creation with item/address
-    snapshots.
--   **Payment workflow:** Internal order lookup endpoint that returns
-    order ID, amount, and currency after validating the internal service
-    key and pending payment status.
--   **Razorpay:** Test-mode integration, gateway order creation, payment
-    signature verification, and verified payment-status updates.
--   **Customer checkout and rider delivery:** End-to-end flows are still
-    being completed.
+- **Rider assignment:** Complete the end-to-end flow for finding nearby available riders, sending requests, and handling rider acceptance.
+- **Rider delivery workflow:** Complete and test order pickup, delivery status transitions, and customer delivery tracking.
+- **Rider event integration:** Connect the order-ready RabbitMQ consumer to the Rider Service startup and verify the complete event flow.
+- **Retry mechanism:** Improve rider discovery and retry handling when no rider accepts an order.
+- **End-to-end integration:** Test the complete customer → payment → restaurant → rider → delivery workflow.
 
 ### Planned
 
--   RabbitMQ for asynchronous events between services.
--   Redis for caching.
--   Docker and Docker Compose for containerized development.
--   Rider assignment, pickup, delivery tracking, and notifications.
--   Dedicated Payment, Rider, and Notification service boundaries as the
-    system evolves.
+- Redis for caching and performance optimization.
+- Docker and Docker Compose for containerized development and deployment.
+- Dedicated Notification Service for centralized notifications.
+- Further automated testing and production-level error handling.
+- Logging, monitoring, and improved service reliability.
 
 ------------------------------------------------------------------------
 
@@ -118,53 +157,90 @@ Service calls the Utils Service over HTTP for uploads.
 
 ### Current services
 
-``` text
+
+```text
                          React Frontend
                     Vite · TypeScript · Axios
                          localhost:5173
                                |
-                     HTTP / httpOnly cookies
+                   HTTP / HTTP-only Cookies
+                      Socket.IO Connection
                                |
-          +--------------------+--------------------+
-          |                    |                    |
-          v                    v                    v
-     Auth Service        Restaurant Service      Utils Service
-     localhost:5000      localhost:5001           localhost:5002
-          |                    |                    |
-          v                    v                    v
-      Auth DB             Restaurant DB          Cloudinary
-   User, RefreshToken   Restaurant, MenuItem,
-                        Cart, Address, Order*
+       +-----------------------+-----------------------+
+       |                       |                       |
+       v                       v                       v
+  Auth Service          Restaurant Service         Utils Service
+  localhost:5000        localhost:5001             localhost:5002
+       |                       |                       |
+       v                       v                       v
+    Auth DB              Restaurant DB              Cloudinary
+  User, RefreshToken    Restaurant, MenuItem,
+                        Cart, Address, Order
+
+                               |
+                       Internal HTTP Calls
+                               |
+                               v
+                         Rider Service
+                       (Rider Management)
+                               |
+                               v
+                           Rider DB
+                       Rider Profiles
+
+       +-----------------------+-----------------------+
+                               |
+                               v
+                         Realtime Service
+                           Socket.IO
+                               |
+                    Real-time Notifications
+                    User / Restaurant Rooms
+
+       +-----------------------------------------------+
+                               |
+                               v
+                            RabbitMQ
+                       (Message Broker)
+                               |
+                     Payment Success Events
+                     Order Ready Events
 ```
 
-`*` Order functionality is under development and is not a complete
-production lifecycle.
+`*` Rider assignment and delivery workflows are still under development. The order-ready consumer implementation exists but is not yet integrated into the Rider Service startup.
 
-The Auth Service manages identity and token issuance. The Restaurant
-Service owns restaurant, menu, cart, address, and developing order
-functionality. The Utils Service handles image uploads to Cloudinary.
+The Auth Service manages user identity, Google OAuth authentication, role management, and JWT access/refresh token issuance. Refresh-token rotation and hashed refresh-token storage are handled by the Auth Service.
 
-The Restaurant Service verifies access JWTs locally using the configured
-shared access-token secret. It does not need to call the Auth Service
-for every protected request.
+The Restaurant Service manages restaurant information, menu items, cart operations, customer addresses, order creation, checkout, payment status, and restaurant order management. It also performs geospatial queries for nearby restaurant discovery and delivery-distance calculation.
 
-### Planned architecture components
+The Utils Service handles Cloudinary image uploads and Razorpay payment operations, including gateway order creation and payment signature verification.
 
-``` text
-     Restaurant / Order Service
-                |
-             RabbitMQ
-        (planned event broker)
-          /      |       \
-      Payment   Rider   Notifications
-       (planned services / workflows)
+The Rider Service manages rider profiles, profile verification, availability, location updates, and rider-related order APIs.
 
-       Redis cache       Docker Compose
-          (planned)        (planned)
+The Realtime Service manages Socket.IO connections, user and restaurant rooms, and real-time order notifications. Internal services communicate with it through authenticated HTTP requests.
+
+RabbitMQ is used for asynchronous communication between services. The payment-success event publisher and consumer are implemented, while the order-ready event publisher and rider-side consumer implementation are present but the complete rider event flow is still being integrated.
+
+The Restaurant Service verifies access JWTs locally using the configured shared access-token secret. It does not need to call the Auth Service for every protected request.
+
+### Current and planned infrastructure
+
+**Implemented**
+- RabbitMQ for asynchronous payment-success events.
+- RabbitMQ order-ready event publishing and rider consumer implementation.
+- Separate backend services for Auth, Restaurant, Utils, Rider, and Realtime.
+- MongoDB databases for Auth, Restaurant, and Rider services.
+- Cloudinary for image storage.
+- Razorpay for payment processing.
+- Socket.IO for real-time communication.
+
+**Planned**
+- Redis for caching and performance optimization.
+- Docker and Docker Compose for containerized development and deployment.
+- Dedicated Notification Service for centralized notification management.
+- Complete rider assignment, pickup, and delivery tracking workflow.
 ```
 
-RabbitMQ, Redis, and Docker are roadmap items, not currently implemented
-infrastructure.
 
 ------------------------------------------------------------------------
 
@@ -189,9 +265,9 @@ infrastructure.
 
   Image storage           Cloudinary              Implemented
 
-  Payment gateway         Razorpay                In progress
+  Payment gateway         Razorpay                Implemented
 
-  Message broker          RabbitMQ                Planned
+  Message broker          RabbitMQ                Implemented
 
   Caching                 Redis                   Planned
 
@@ -203,8 +279,10 @@ infrastructure.
 ## Repository Structure
 
 ``` text
+
 ZESTO/
 ├── README.md
+│
 ├── docs/
 │   └── screenshots/
 │       ├── 01-restaurant-discovery.png
@@ -213,18 +291,60 @@ ZESTO/
 │       ├── 04-addresses.png
 │       ├── 05-seller-dashboard.png
 │       └── 06-architecture.png
+│
 ├── Frontend/
 │   ├── src/
+│   │   ├── assets/
 │   │   ├── components/
 │   │   ├── Context/
 │   │   ├── pages/
 │   │   ├── services/
+│   │   ├── ui/
 │   │   └── types.ts
 │   └── package.json
+│
 └── services/
+    │
     ├── auth/
+    │   └── src/
+    │       ├── config/
+    │       ├── controllers/
+    │       ├── middleware/
+    │       ├── model/
+    │       ├── routes/
+    │       └── index.ts
+    │
     ├── restaurant/
-    └── utils/
+    │   └── src/
+    │       ├── config/
+    │       ├── controllers/
+    │       ├── middleware/
+    │       ├── models/
+    │       ├── routes/
+    │       └── index.ts
+    │
+    ├── utils/
+    │   └── src/
+    │       ├── config/
+    │       ├── controllers/
+    │       ├── routes/
+    │       └── index.ts
+    │
+    ├── rider/
+    │   └── src/
+    │       ├── config/
+    │       ├── controllers/
+    │       ├── middleware/
+    │       ├── model/
+    │       ├── routes/
+    │       └── index.ts
+    │
+    └── realtime/
+        └── src/
+            ├── routes/
+            ├── index.ts
+            └── socket.ts
+
 ```
 
 ------------------------------------------------------------------------
@@ -281,189 +401,206 @@ saved-address changes should not rewrite historical order details.
 
 ### Prerequisites
 
--   Node.js and npm
--   MongoDB (local instance or MongoDB Atlas)
--   Google OAuth credentials
--   Cloudinary account for image uploads
+Make sure the following tools and accounts are available:
 
-### 1. Clone the repository
+- **Node.js and npm** – Runtime and package management.
+- **MongoDB** – Local MongoDB instance or MongoDB Atlas.
+- **Google OAuth credentials** – For Google authentication.
+- **Cloudinary account** – For image uploads.
+- **Docker Desktop** – For running supporting services such as RabbitMQ, if required.
 
-``` bash
+### 1. Clone the Repository
+
+```bash
 git clone https://github.com/Rakshit099-g/ZESTO.git
 cd ZESTO
 ```
 
-### 2. Install dependencies
+### 2. Install Dependencies
 
-Install dependencies separately in each application/service directory:
+Install dependencies separately in each application and service directory.
 
-``` bash
+```bash
+# Frontend
 cd Frontend
 npm install
 
+# Auth Service
 cd ../services/auth
 npm install
 
+# Restaurant Service
 cd ../restaurant
 npm install
 
+# Utils Service
 cd ../utils
+npm install
+
+# Rider Service (if located inside services)
+cd ../rider
 npm install
 ```
 
-### 3. Configure environment variables
+### 3. Configure Environment Variables
 
-Create the environment files required by each service. Use the exact
-variable names referenced by the current source code. See [Environment
-Configuration](#environment-configuration).
+Create the required environment files for each application and backend service.
 
-### 4. Start the services
+Use the exact variable names referenced in the respective source code. Refer to the [Environment Configuration](#environment-configuration) section for the required configuration categories.
 
-Run each command in a separate terminal. Check each service's
-`package.json` for the available development script.
+**Important:** Never commit environment files containing API keys, database credentials, JWT secrets, or OAuth client secrets.
 
-``` bash
-# Frontend
+### 4. Start the Services
+
+Run the frontend and each backend service in separate terminals.
+
+**Frontend**
+
+```bash
 cd Frontend
 npm run dev
 ```
 
-``` bash
-# Auth Service
+**Auth Service**
+
+```bash
 cd services/auth
 npm run dev
 ```
 
-``` bash
-# Restaurant Service
+**Restaurant Service**
+
+```bash
 cd services/restaurant
 npm run dev
 ```
 
-``` bash
-# Utils Service
+**Utils Service**
+
+```bash
 cd services/utils
 npm run dev
 ```
 
-The frontend Vite server typically runs at `http://localhost:5173`. The
-documented backend ports are Auth `5000`, Restaurant `5001`, and Utils
-`5002`; confirm the configured `PORT` values in your local environment.
+**Rider Service**
 
-------------------------------------------------------------------------
+```bash
+cd services/rider
+npm run dev
+```
+
+The frontend Vite development server typically runs at `http://localhost:5173`.
+
+Backend services use the following documented ports. Verify the actual `PORT` configuration in each service's environment.
+
+| Application / Service |         Default Port |
+| --------------------- | -------------------: |
+| Frontend              |                 5173 |
+| Auth Service          |                 5000 |
+| Restaurant Service    |                 5001 |
+| Utils Service         |                 5002 |
+| Realtime Service      |                 5004 |
+| Rider Service         |                 5005 |
+
+---
 
 ## Environment Configuration
 
-Environment variable names can change as services evolve. Use the names
-read by the current source code when creating local environment files.
+Each service maintains its own configuration, keeping credentials and service-specific settings isolated.
 
-  -----------------------------------------------------------------------
-  Service                             Configuration required
-  ----------------------------------- -----------------------------------
-  Frontend                            Backend API base URL(s), such as
-                                      the Vite API URL used by the Axios
-                                      client
+| Service             | Configuration Required                                                                                                |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Frontend            | Backend API base URLs and Vite environment variables                                                                  |
+| Auth Service        | Port, MongoDB URI, Google OAuth credentials, access-token secret, refresh-token secret, frontend origin               |
+| Restaurant Service  | Port, MongoDB URI, JWT verification secret, frontend origin, Utils Service URL, internal service key (where required) |
+| Utils Service       | Port, Cloudinary cloud name, API key, API secret                                                                      |
+| Rider Service       | Port, MongoDB URI, JWT verification secret, service communication configuration                                       |
+| Payment Integration | Razorpay key ID and secret (when configured), stored exclusively on the backend                                       |
 
-  Auth                                Port, MongoDB URI, Google OAuth
-                                      client credentials, access-token
-                                      secret, refresh-token secret,
-                                      frontend origin
+Refer to each service's source code for the exact environment variable names and required values.
 
-  Restaurant                          Port, MongoDB URI, access-token
-                                      verification secret, frontend
-                                      origin, Utils Service base URL,
-                                      internal service key where required
-
-  Utils                               Port, Cloudinary cloud name, API
-                                      key, API secret
-
-  Payment (when integrated)           Razorpay test/live key ID and
-                                      secret, stored only on the backend
-  -----------------------------------------------------------------------
-
-------------------------------------------------------------------------
+---
 
 ## Running the Project
 
-Run the frontend and each backend service in separate terminals. The
-exact scripts should be confirmed in each service's `package.json`.
+Start all required services independently and ensure their dependencies, including MongoDB and RabbitMQ where applicable, are running.
 
-  Application / Service     Local port Start command
-  ----------------------- ------------ ---------------
-  Frontend                        5173 `npm run dev`
-  Auth Service                    5000 `npm run dev`
-  Restaurant Service              5001 `npm run dev`
-  Utils Service                   5002 `npm run dev`
+| Application / Service |              Local Port | Start Command |
+| --------------------- | ----------------------: | ------------- |
+| Frontend              |                    5173 | `npm run dev` |
+| Auth Service          |                    5000 | `npm run dev` |
+| Restaurant Service    |                    5001 | `npm run dev` |
+| Utils Service         |                    5002 | `npm run dev` |
+| Realtime Service      |                    5004 | `npm run dev` |
+| Rider Service         |                    5005 | `npm run dev` |
 
-------------------------------------------------------------------------
+
+**Note:** Start supporting infrastructure before launching services that depend on it. Check individual `package.json` files for available scripts.
+
+---
 
 ## API Overview
 
-This is a high-level route overview based on the current architecture
-notes. Confirm exact paths, HTTP methods, and request schemas in the
-source route files before using them.
+ZESTO follows a service-oriented backend architecture in which each service manages its own responsibilities and exposes functionality through dedicated API routes.
 
-  -----------------------------------------------------------------------
-  Service / Module        Route group /           Purpose
-                          operations              
-  ----------------------- ----------------------- -----------------------
-  Auth                    Login, refresh, logout, Authentication and role
-                          current user, role      management
-                          update                  
+| Service / Module | Operations                                                                   | Responsibility                           |
+| ---------------- | ---------------------------------------------------------------------------- | ---------------------------------------- |
+| Auth             | Google OAuth, login, refresh, logout, current user, role management          | Authentication and authorization         |
+| Restaurant       | Create, update, fetch own restaurant, nearby restaurants, restaurant details | Restaurant management and discovery      |
+| Menu             | Create, list by restaurant, delete, update availability                      | Menu management                          |
+| Cart             | Add items, fetch cart, increment, decrement, clear cart                      | Shopping cart management                 |
+| Address          | Create, list, delete                                                         | Customer delivery-address management     |
+| Order            | Create orders, retrieve order details, update order status                   | Order lifecycle management               |
+| Rider            | Rider profile, availability, location, order assignment                      | Rider management and delivery operations |
+| Utils            | Image upload                                                                 | Cloudinary integration                   |
+| Payment          | Payment order creation and verification                                      | Payment processing and validation        |
 
-  Restaurant              Create, edit, status,   Restaurant management
-                          own restaurant, nearby  and discovery
-                          list, single restaurant 
+For exact endpoint paths, HTTP methods, authentication requirements, and request schemas, refer to the corresponding service route and controller files.
 
-  Menu Items              Create, list by         Menu management
-                          restaurant, delete,     
-                          availability status     
+---
 
-  Cart                    Add, fetch, increment,  Cart operations
-                          decrement, clear        
+## Key Technical Highlights
 
-  Address                 Create, list, delete    Customer delivery
-                                                  addresses
+- **Service-oriented architecture:** Independent services with clearly separated responsibilities and service-owned data.
+- **JWT authentication:** Local access-token verification across protected services.
+- **HTTP-only cookies:** Secure token storage with refresh-token rotation.
+- **Geospatial discovery:** MongoDB GeoJSON and `2dsphere` indexes for location-based restaurant discovery.
+- **Real-time communication:** Socket-based updates for order tracking and status synchronization.
+- **Event-driven communication:** RabbitMQ-based messaging for asynchronous service communication.
+- **Image management:** Cloudinary integration through a dedicated Utils Service.
+- **Role-based access control:** Separate functionality for customers, restaurant owners, and riders.
 
-  Utils                   Image upload            Cloudinary upload
-                                                  helper
-
-  Order / Payment         Order creation and      Checkout and payment
-                          internal payment lookup workflow
-                          are under development   
-  -----------------------------------------------------------------------
-
-------------------------------------------------------------------------
+---
 
 ## Roadmap
 
--   [x] Google OAuth and JWT authentication foundation
--   [x] Restaurant and menu management
--   [x] Cart operations and one-restaurant-per-cart rule
--   [x] Address management and GeoJSON geospatial support
--   [x] Cloudinary upload utility
--   [ ] Complete and test order lifecycle and checkout
--   [ ] Razorpay gateway order creation and payment signature
-    verification
--   [ ] Verified payment webhook and idempotent payment updates
--   [ ] Rider assignment and delivery workflow
--   [ ] RabbitMQ event-driven communication
--   [ ] Redis caching
--   [ ] Docker and Docker Compose
--   [ ] Automated tests and deployment hardening
+- [x] Google OAuth and JWT authentication foundation
+- [x] Refresh-token handling and authentication middleware
+- [x] Restaurant and menu management
+- [x] Cart operations and one-restaurant-per-cart restriction
+- [x] Address management and GeoJSON geospatial support
+- [x] Cloudinary image-upload utility
+- [x] Rider profile and availability management
+- [x] Order management and real-time status updates
+- [x] RabbitMQ-based event-driven communication foundation
+- [x] Complete end-to-end order lifecycle and checkout testing
+- [x] Razorpay payment gateway integration and signature verification
+- [x] Payment webhook verification and idempotent payment updates
+- [ ] Complete and test rider assignment and delivery workflow
+- [ ] Redis caching and performance optimization
+- [ ] Docker and Docker Compose configuration
+- [ ] Automated testing and deployment hardening
 
-------------------------------------------------------------------------
+---
 
 ## Author
 
 **Rakshit Gupta**
 
--   GitHub: [Rakshit099-g](https://github.com/Rakshit099-g)
--   Project repository: [ZESTO](https://github.com/Rakshit099-g/ZESTO)
+- GitHub: [Rakshit099-g](https://github.com/Rakshit099-g)
+- Project Repository: [ZESTO](https://github.com/Rakshit099-g/ZESTO)
 
-------------------------------------------------------------------------
+---
 
-*ZESTO is an actively developed portfolio project. Features marked as in
-progress or planned are not represented as production-ready
-implementations.*
+*ZESTO is an actively developed food-ordering platform built with a service-oriented architecture. Some features are still under development, and roadmap items should not be considered production-ready implementations.*
 
